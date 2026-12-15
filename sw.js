@@ -1,6 +1,6 @@
 /* Mon Monde Puzzle - Service Worker
    Cache-First + mise à jour silencieuse en arrière-plan (stale-while-revalidate) */
-const CACHE_NAME = 'mon-monde-puzzle-v2';
+const CACHE_NAME = 'mon-monde-puzzle-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   './illustrations.js',
   './stories.js',
   './audio.js',
+  './alphabet.js',
   './app.js',
   './extras.js',
   './manifest.json'
@@ -51,7 +52,6 @@ self.addEventListener('fetch', (event) => {
         .catch(() => null);
 
       if (cached) {
-        // Cache-First : réponse immédiate, rafraîchissement en arrière-plan
         event.waitUntil(network);
         return cached;
       }
