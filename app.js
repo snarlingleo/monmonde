@@ -18,7 +18,7 @@
 
   /* ---------- Constantes ---------- */
   const SAVE_KEY = 'mmp-save-v1';
-  const LEVELS = { 1: [2, 2], 2: [2, 3], 3: [3, 3], 4: [3, 4] }; // [colonnes, lignes]
+   const LEVELS = { 1: [2, 2], 2: [2, 3], 3: [3, 3], 4: [3, 4], 5: [4, 4], 6: [4, 5] }; // [colonnes, lignes]
   const SNAP = 38;          // tolérance d'aimantation (px)
   const IDLE_MS = 20000;    // inactivité avant l'indice automatique
   const THEMES = ['feerique', 'foret', 'ocean'];
