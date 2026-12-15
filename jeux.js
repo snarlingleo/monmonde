@@ -14,8 +14,8 @@
 
   const KEY = 'mmp-jeux-v1';
   const SAVE_KEY = 'mmp-save-v1';
-  const SLOW_GAP = 15000;            // écart entre deux pièces jugé « lent »
-  const HINT_DELAYS = [0, 14, 10, 8]; // secondes selon l'aisance (0 = indice standard à 20 s)
+  const SLOW_GAP = 15000;
+  const HINT_DELAYS = [0, 14, 10, 8];
   const TOTAL_ROUNDS = 5;
   const SLOW_LABELS = ['à l\'aise', 'un peu lent', 'hésite souvent', 'a besoin d\'aide'];
 
@@ -126,7 +126,6 @@
     g.hint = 0;
     g.gaps = 0;
   }
-
   function anyModalOpen() {
     return qsa('.modal').some((m) => !m.hidden);
   }
@@ -446,4 +445,218 @@
     const opts = shuffle(COLORS).slice(0, round < 2 ? 3 : 4);
     const target = pick(opts);
     return {
-      say: 'Tou
+      say: 'Touche ' + target.a + ' !',
+      options: opts.map((c) => ({
+        ok: c === target,
+        round: true,
+        draw: function (b) { b.style.background = c.c; b.setAttribute('aria-label', c.a); }
+      }))
+    };
+  }
+
+  /* ---------- Formes ---------- */
+  function starPoints() {
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5;
+      const r = i % 2 ? 19 : 42;
+      pts.push((50 + Math.cos(a) * r).toFixed(1) + ',' + (54 + Math.sin(a) * r).toFixed(1));
+    }
+    return pts.join(' ');
+  }
+  const SHAPES = [
+    { a: 'le cercle', svg: function (c) { return '<circle cx="50" cy="50" r="40" fill="' + c + '"/>'; } },
+    { a: 'le carré', svg: function (c) { return '<rect x="14" y="14" width="72" height="72" rx="8" fill="' + c + '"/>'; } },
+    { a: 'le triangle', svg: function (c) { return '<polygon points="50,10 92,86 8,86" fill="' + c + '" stroke="' + c + '" stroke-width="6" stroke-linejoin="round"/>'; } },
+    { a: 'l\'étoile', svg: function (c) { return '<polygon points="' + starPoints() + '" fill="' + c + '" stroke="' + c + '" stroke-width="5" stroke-linejoin="round"/>'; } },
+    { a: 'le cœur', svg: function (c) { return '<path d="M50 88 C10 58 6 30 28 20 C40 15 50 24 50 32 C50 24 60 15 72 20 C94 30 90 58 50 88Z" fill="' + c + '"/>'; } },
+    { a: 'le losange', svg: function (c) { return '<polygon points="50,8 90,50 50,92 10,50" fill="' + c + '" stroke="' + c + '" stroke-width="5" stroke-linejoin="round"/>'; } }
+  ];
+  function makeShapes(round) {
+    const opts = shuffle(SHAPES).slice(0, round < 2 ? 3 : 4);
+    const target = pick(opts);
+    const cols = shuffle(COLORS);
+    return {
+      say: 'Touche ' + target.a + ' !',
+      options: opts.map((s, i) => ({
+        ok: s === target,
+        round: false,
+        draw: function (b) {
+          b.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true">' + s.svg(cols[i].c) + '</svg>';
+          b.setAttribute('aria-label', s.a);
+        }
+      }))
+    };
+  }
+
+  /* ---------- Intrus ---------- */
+  const ODD_SETS = [
+    ['🐱', '🐶'], ['🍎', '🍌'], ['🚗', '🚀'], ['🐟', '🐦'], ['🌞', '🌙'],
+    ['🍓', '🍇'], ['🐰', '🐻'], ['⭐', '❤️'], ['🌸', '🌳'], ['🎈', '🎁']
+  ];
+  function makeOdd(round) {
+    const set = pick(ODD_SETS);
+    const flip = Math.random() < 0.5;
+    const common = flip ? set[0] : set[1];
+    const odd = flip ? set[1] : set[0];
+    const n = round < 2 ? 3 : 4;
+    const arr = [];
+    for (let i = 0; i < n - 1; i++) arr.push({ ok: false, e: common });
+    arr.push({ ok: true, e: odd });
+    return {
+      say: 'Trouve celui qui est différent !',
+      options: shuffle(arr).map((o) => ({
+        ok: o.ok,
+        round: false,
+        draw: function (b) { b.textContent = o.e; }
+      }))
+    };
+  }
+
+  /* ---------- Mémoire ---------- */
+  const MEM_EMOJIS = ['🐱', '🐶', '🐰', '🐻', '🦄', '🐟', '🍎', '🍓', '⭐', '🌞', '🎈', '🚀'];
+
+  function runMemory(pairs) {
+    const t = ++token;
+    clearTimeout(hintT);
+    const faces = shuffle(MEM_EMOJIS).slice(0, pairs);
+    const deck = shuffle(faces.concat(faces));
+    const cols = deck.length <= 6 ? 3 : 4;
+    let first = null;
+    let busy = false;
+    let found = 0;
+
+    stage.innerHTML = '';
+    setStars(0, pairs);
+    const grid = document.createElement('div');
+    grid.className = 'mem-grid';
+    grid.style.gridTemplateColumns = 'repeat(' + cols + ', auto)';
+    stage.appendChild(grid);
+    A.speak('Trouve les paires !');
+
+    deck.forEach((face) => {
+      const b = document.createElement('button');
+      b.className = 'mem-card';
+      b.setAttribute('aria-label', 'Carte');
+      b.textContent = '❓';
+      b.addEventListener('click', () => {
+        if (!live(t) || busy || b.classList.contains('up') || b.classList.contains('done')) return;
+        A.unlock();
+        b.classList.add('up');
+        b.textContent = face;
+        A.sfx('pop');
+        if (!first) { first = { b: b, f: face }; return; }
+        const a = first;
+        first = null;
+        if (a.f === face) {
+          found++;
+          busy = true;
+          setTimeout(() => {
+            if (!live(t)) return;
+            a.b.classList.remove('up'); a.b.classList.add('done');
+            b.classList.remove('up'); b.classList.add('done');
+            A.ding(found);
+            burst(4);
+            setStars(found, pairs);
+            busy = false;
+            if (found === pairs) {
+              J.played.memoire = (J.played.memoire || 0) + 1;
+              persist();
+              setTimeout(() => {
+                win(t, function () { runMemory(Math.min(6, pairs + 1)); });
+              }, 700);
+            }
+          }, 450);
+        } else {
+          busy = true;
+          setTimeout(() => {
+            if (!live(t)) return;
+            a.b.classList.remove('up'); a.b.textContent = '❓';
+            b.classList.remove('up'); b.textContent = '❓';
+            busy = false;
+          }, 900);
+        }
+      });
+      grid.appendChild(b);
+    });
+  }
+
+  /* ==========================================================
+     3. CARTE 🎮 SUR L'ACCUEIL
+     ========================================================== */
+  function addCard() {
+    const box = $('categories');
+    if (!box || box.querySelector('[data-jeux]')) return;
+    const b = document.createElement('button');
+    b.className = 'btn card';
+    b.dataset.jeux = '1';
+    b.setAttribute('aria-label', 'Jeux');
+    b.innerHTML = '<span class="cat-ico" aria-hidden="true">🎮</span>';
+    b.addEventListener('click', () => { A.unlock(); openJeux(); });
+    const ann = $('cat-anniversaire');
+    box.insertBefore(b, ann && ann.parentNode === box ? ann : null);
+  }
+
+  /* ==========================================================
+     4. RÉGLAGES PARENTS (onglet « Plus »)
+     ========================================================== */
+  function renderInfo() {
+    const info = $('jx-info');
+    if (!info) return;
+    info.textContent = 'Suivi : l\'enfant ' + SLOW_LABELS[J.slow] +
+      ' · série de réussites : ' + ((J.streak && J.streak.n) || 0) + '/3';
+    const a = $('jx-opt-level');
+    const b = $('jx-opt-hint');
+    if (a) a.classList.toggle('on', !!J.autoLevel);
+    if (b) b.classList.toggle('on', !!J.adaptive);
+  }
+
+  function buildSettings() {
+    const panel = $('tab-extras');
+    if (!panel || $('jx-info')) return;
+    const h = document.createElement('h3');
+    h.textContent = '🎯 Aide adaptative';
+    const p = document.createElement('p');
+    p.className = 'hint';
+    p.textContent = 'Le niveau supérieur est proposé après 3 puzzles réussis d\'affilée. La baguette magique se déclenche plus tôt si l\'enfant hésite.';
+    const chips = document.createElement('div');
+    chips.className = 'ex-chips';
+    const a = document.createElement('button');
+    a.id = 'jx-opt-level';
+    a.className = 'ex-chip';
+    a.textContent = '⭐ Proposer le niveau suivant';
+    a.addEventListener('click', () => { J.autoLevel = !J.autoLevel; if (!J.autoLevel) J.pending = 0; persist(); renderInfo(); });
+    const b = document.createElement('button');
+    b.id = 'jx-opt-hint';
+    b.className = 'ex-chip';
+    b.textContent = '🪄 Indice adaptatif';
+    b.addEventListener('click', () => { J.adaptive = !J.adaptive; persist(); renderInfo(); });
+    chips.appendChild(a);
+    chips.appendChild(b);
+    const info = document.createElement('span');
+    info.id = 'jx-info';
+    info.className = 'ex-msg';
+    panel.appendChild(h);
+    panel.appendChild(p);
+    panel.appendChild(chips);
+    panel.appendChild(info);
+    renderInfo();
+  }
+
+  /* ==========================================================
+     INITIALISATION
+     ========================================================== */
+  function init() {
+    buildModal();
+    buildPropose();
+    addCard();
+    buildSettings();
+    watchCompletion();
+    new MutationObserver(onScreen).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
+    setInterval(poll, 1000);
+    onScreen();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})(window);
