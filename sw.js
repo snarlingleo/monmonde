@@ -1,6 +1,6 @@
 /* Mon Monde Puzzle - Service Worker
    Cache-First + mise à jour silencieuse en arrière-plan (stale-while-revalidate) */
-const CACHE_NAME = 'mon-monde-puzzle-v7';
+const CACHE_NAME = 'mon-monde-puzzle-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   './extras.js',
   './jeux.js',
   './profils.js',
+  './voix.js',
   './manifest.json'
 ];
 const OPTIONAL = [
