@@ -1,6 +1,6 @@
 /* Mon Monde Puzzle - Service Worker
    Cache-First + mise à jour silencieuse en arrière-plan (stale-while-revalidate) */
-const CACHE_NAME = 'mon-monde-puzzle-v6';
+const CACHE_NAME = 'mon-monde-puzzle-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -14,13 +14,22 @@ const ASSETS = [
   './app.js',
   './extras.js',
   './jeux.js',
+  './profils.js',
   './manifest.json'
+];
+const OPTIONAL = [
+  './icon-180.png',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-512-maskable.png'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(ASSETS))
+      .then((cache) => cache.addAll(ASSETS).then(() => Promise.all(
+        OPTIONAL.map((u) => cache.add(u).catch(() => null))
+      )))
       .then(() => self.skipWaiting())
   );
 });
